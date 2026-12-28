@@ -1,0 +1,10 @@
+node_modules/
+*.tgz
+# 运行时数据由宿主写进 $DSH_HOME/logic0/，不进仓库
+.state.json
+state.json
+ledger.jsonl
+reload.log
+*.bak
+*.bak-*
+.DS_Store

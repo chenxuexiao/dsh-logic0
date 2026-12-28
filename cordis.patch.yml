@@ -1,0 +1,21 @@
+# dsh-logic0 · bundle patch layer（推理逻辑 0 · 三值逻辑）
+# ─────────────────────────────────────────────────────────────────────────────
+# host-only（无浏览器半边）：
+#   systemPrompt 段 logic0/tri-state   每步写入三值定义 + 0 的阶梯 + 「还有 N 条 0 没打掉」
+#   tool logic0                        定标登记账本；1/-1 无来源或只有推测词 → 直接拒
+#   GET /dsh-logic0/state              只读自检口（计数 / 未打掉的 0 / 阶梯 / 账本路径）
+#
+# 关掉：本行加 disabled: true（**要重启 DSH 才真的卸载**），或把 config.enabled 设为 false。
+# 账本：${DSH_HOME:-~/.dsh}/logic0/ 下 —— state.json（计数、未决 0、net）+ ledger.jsonl（逐条证据，保留最近 400 行）；
+#   包里不带任何数据，装完第一次调用才生成。
+# 逻辑 = 对称三进制（平衡三进制，数位 +1/0/−1，位权 3^k）；
+#   账本按数位记账 net = Σ 数位 × 3^place；工具带 place 参数（默认 0 = 个位）。
+#   改 lib\*.js 不热生效，要重启 DSH；改本文件的配置行才会热生效。
+- insert:
+    - id: dsh-logic0
+      name: 'dsh-logic0'
+      config:
+        enabled: true
+        promptSection: true
+        order: 91
+        route: true

@@ -1,0 +1,74 @@
+{
+  "name": "dsh-logic0",
+  "version": "1.6.0",
+  "description": "DeepSeek Harness plugin: 推理逻辑 0 —— 六元对称三进制（平衡三进制）定标。每条事实性断言定成 1 / -1 / 0 / ? / ! / ~ 之一：1 与 -1 没有可核对的来源会被拒，0 必须走完阶梯（深度思考 → 本机核实 → 联网检索 → 学习类工具）才能说出口；净值 net = Σ 数位 × 3^place 按 tryte（6 个数位，位权 3^k）显示。",
+  "license": "MIT",
+  "author": {
+    "name": "dsh-logic0 contributors"
+  },
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "README.en.md",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node tools/selftest.mjs",
+    "check": "node --check lib/index.js && node tools/selftest.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "plugin",
+    "logic",
+    "ternary",
+    "balanced-ternary",
+    "tri-state",
+    "epistemics",
+    "reasoning",
+    "三值逻辑",
+    "对称三进制",
+    "定标"
+  ],
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.1.0-rc.6"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "*"
+  },
+  "koishi": {
+    "description": {
+      "zh": "推理逻辑 0：六元对称三进制（平衡三进制）定标插件。每条事实性断言定成 1 / -1 / 0 / ? / ! / ~ 之一，1 与 -1 没有可核对的来源会被拒；0 是待办，要走完阶梯（深度思考 → 本机核实 → 联网检索 → 学习类工具）才能说出口。净值按 tryte（6 个数位，位权 3^k）记账，并附「评估环」与「发散四律」。",
+      "en": "Reasoning Logic 0: a six-value balanced-ternary fact labelling plugin. Every factual claim is tagged 1 / -1 / 0 / ? / ! / ~; 1 and -1 are rejected without checkable evidence, and 0 is a to-do that must walk the ladder (deep thinking, local check, web search, learning tools) before it may be spoken. The net value is booked by the digit: net = sum of digit x 3^place, rendered as a six-digit tryte."
+    },
+    "categories": [
+      "reasoning"
+    ],
+    "locales": [
+      "zh",
+      "en"
+    ]
+  }
+}

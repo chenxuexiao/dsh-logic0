@@ -68,8 +68,9 @@ Decide (label) → diverge with web search (tag what you find) → re-decide (re
 
 ## Ledger
 
-`${DSH_HOME:-~/.dsh}/logic0/`: `state.json` (counts, open zeros, net value) and `ledger.jsonl` (per-claim sources, last 400 lines kept).
-The package ships no data and never writes into `node_modules`; files appear on first use. Delete that directory to reset the ledger.
+`${DSH_HOME:-~/.dsh}/logic0/`: `state.json` (counts, open zeros, net value) and `ledger.jsonl` (append-only audit trail of every label, last 400 lines kept).
+
+The net value is **current state**: one record per claim, so flipping, downgrading, re-placing or re-submitting a claim reverses its old digit and the net is recomputed from the current digit of each claim — nothing is double-counted. Delete that directory to reset the ledger. The package ships no data and never writes into `node_modules`; files appear on first use.
 
 ## Turning it off / configuration
 
@@ -88,7 +89,7 @@ It does not intercept or deny any tool call. The only hard gate is "no checkable
 
 ## Compatibility
 
-Only `tools` is a required host service; when `systemPrompt` / `webServer` are absent the matching part is skipped, the tool still registers and the host is never blocked. Tested on DSH `0.1.0-rc.6` / Node 24.
+Only `tools` is a required host service; when `systemPrompt` / `webServer` are absent the matching part is skipped, the tool still registers and the host is never blocked. `GET /dsh-logic0/state` answers only on loopback (other peers get 403). Tested on DSH `0.1.0-rc.6` / Node 24.
 
 ## License
 

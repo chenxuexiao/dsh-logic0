@@ -85,12 +85,35 @@ await throws(() => run({ claim: '天是蓝的', verdict: '!' }), '! 只有一段
 
 r = await run({ claim: '天是蓝的', verdict: '1', evidence: '实测：正午实测瑞利散射', source: '实测' })
 ok(r.ok === true && r.verdict === '1' && r.netValue === 1, '1 + 来源 → net +1')
-r = await run({ claim: '天是蓝的', verdict: '1', evidence: '同一来源复核', place: 3 })
+r = await run({ claim: '月亮绕地球转', verdict: '1', evidence: '同一来源复核', place: 3 })
 ok(r.netValue === 28, 'place 3 → 位权 27（1 + 27 = 28）')
 r = await run({ claim: '水往低处流', verdict: '0' })
 ok(r.openZeros === 1 && r.steps !== '', '0 记成待办并回阶梯')
 r = await run({ claim: '有争议的那条', verdict: '!', evidence: 'A 组实验说成立；B 组实验说不成立' })
 ok(r.verdict === '!' && r.netValue === 28, '! 两段证据 → 进货但不入净值')
+
+// ── 3b. 当前态模型（1.7.0）：翻面 / 降级 / 重试 都冲销旧数位 ─────────────────
+const base = (await run({})).netValue
+ok(base === 28, '基数 28（天是蓝的@0 + 月亮绕地球转@3）')
+r = await run({ claim: '翻面用断言', verdict: '1', evidence: '实测：命令输出 x', place: 5 })
+ok(r.netValue === base + 243, '1@place5 → +243')
+r = await run({ claim: '翻面用断言', verdict: '-1', evidence: '反证：同一实测推翻', place: 0 })
+ok(r.netValue === base - 1, '翻面 1@5 → -1@0：旧的 243 被冲销（净 = 基数 −1）')
+r = await run({ claim: '翻面用断言', verdict: '-1', evidence: '反证：再提交一次', place: 0 })
+ok(r.netValue === base - 1, '同一断言重复提交 → 不重复累加（幂等）')
+r = await run({ claim: '降级用断言', verdict: '1', evidence: '实测：命令输出 y', place: 3 })
+ok(r.netValue === base - 1 + 27, '1@place3 → +27')
+r = await run({ claim: '降级用断言', verdict: '0' })
+ok(r.netValue === base - 1, '降级成 0 → 27 被冲销')
+ok(r.openZeros >= 2, '降级后进了未打掉的 0')
+
+// ── 3c. 证据校验（1.7.0）───────────────────────────────────────────────────
+await throws(() => run({ claim: '管道那条', verdict: '!', evidence: 'npm view dsh-logic0 | grep version' }), '! 只一条带管道的命令 → 不算两边被拒')
+r = await run({ claim: '带推测词的实测', verdict: '1', evidence: 'npm view dsh-logic0 version → 1.7.0（可能是缓存）' })
+ok(r.ok === true && r.verdict === '1', '硬来源 + 推测词 → 不再整段拒')
+await throws(() => run({ claim: '   ', verdict: '1', evidence: '实测：某种来源' }), 'claim 空白但带了 verdict → 报错（不再静默只读）')
+r = await run({ claim: '', verdict: '', evidence: '' })
+ok(r.ok === true && r.verdict === '', '一个参数都不传 → 仍然只读账本')
 
 // ── 4. tryte 往返：解析回去必须等于 netValue ───────────────────────────────
 function parseTryte(text) {

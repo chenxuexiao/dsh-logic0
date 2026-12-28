@@ -70,8 +70,9 @@ dsh plugin --profile web add dsh-logic0
 
 ## 账本
 
-`${DSH_HOME:-~/.dsh}/logic0/`：`state.json`（计数、未打掉的 0、净值）与 `ledger.jsonl`（逐条来源，保留最近 400 行）。
-包里不带数据，也不写 `node_modules`，第一次调用才生成。删掉这个目录就是清空账本。
+`${DSH_HOME:-~/.dsh}/logic0/`：`state.json`（计数、未打掉的 0、净值）与 `ledger.jsonl`（逐条来源的审计流水，保留最近 400 行）。
+
+净值是**当前态**：一条断言一条记录，翻面 / 降级 / 换位 / 重试都会冲销旧数位，`net` 由「每条断言的当前数位」重算 —— 不会重复累加。删掉这个目录就是清空账本。包里不带数据，也不写 `node_modules`，第一次调用才生成。
 
 ## 关掉 / 配置
 
@@ -90,7 +91,7 @@ dsh plugin --profile web add dsh-logic0
 
 ## 兼容
 
-必需服务只有 `tools`；`systemPrompt` / `webServer` 缺席时会跳过对应部件，工具照常注册，不阻塞宿主。已知实测环境：DSH `0.1.0-rc.6` / Node 24。
+必需服务只有 `tools`；`systemPrompt` / `webServer` 缺席时会跳过对应部件，工具照常注册，不阻塞宿主。`GET /dsh-logic0/state` 只对本机（loopback）开放，非本机请求回 403。已知实测环境：DSH `0.1.0-rc.6` / Node 24。
 
 ## 许可
 

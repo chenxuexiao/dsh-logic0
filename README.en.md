@@ -80,9 +80,19 @@ It does not intercept or deny other tool calls. The only hard gate is "no checka
 
 ## License
 
-**MIT + No-Claude Addendum** — full text in `LICENSE`:
+**MIT + No-Claude Addendum** — full text in `LICENSE`. Where the English and Chinese texts differ, the Chinese text of PART B governs.
 
-- **PART A** is the unmodified MIT text: use, copy, modify, merge, publish, distribute, sublicense and sell freely.
-- **PART B** adds: this software (source, build output, docs) and the prompt text it writes into the system prompt must **not** be used with Anthropic's Claude family (Claude, Claude Code, Claude API, Claude.ai and derivatives) — for training, fine-tuning, evaluation, retrieval, inference, generation, or as any part of an input; and no Claude of any form may modify it. Clause 1 overrides MIT's "without restriction", and a violation terminates the license. Everything else follows MIT.
+**PART A — MIT License (unmodified text).** Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the MIT conditions (the copyright notice and this permission notice must be included in all copies or substantial portions of the Software; the Software is provided "AS IS", without warranty of any kind).
+
+**PART B — No-Claude Addendum (the part that limits Part A):**
+
+1. This license grants **no** right to use this software (source, build output, assets, documentation) or any prompt / system-prompt text / text material in this repository with Anthropic's **Claude** family of models or services — including but not limited to Claude, Claude Code, Claude API, Claude.ai and any derivative product — whether for training, fine-tuning, evaluation, retrieval, inference or generation, or as any part of an input.
+2. Clause 1 **overrides** the "without restriction" wording of PART A. Apart from clause 1, PART A's MIT text governs in full (free to use, copy, modify, merge, publish, distribute, sublicense and sell).
+3. Rights obtained under this license **terminate automatically** for anyone who violates clause 1.
+4. This addendum and PART A form one single license; if the Chinese and English texts differ, the Chinese text governs.
+5. This plugin calls no model and no network service (it only reads and writes the ledger under `${DSH_HOME}/logic0/`), so there is no runtime block to add here: follow clause 1 — do not hand it, or the prompt text it writes into the system prompt, to Anthropic's Claude family.
+6. **No Claude may modify this software**: no rewriting, refactoring, patching, auto-generated code or text, translation, commit, or any other change — whether made by Claude directly or by a Claude-backed tool (Claude Code, a Claude API agent). Reading is not permitted either (clause 1); changing it is out of the question.
+
+In short: copy, modify, use and sell it freely — keep the license notice; do **not** feed this software or the prompt text it emits to Anthropic's Claude in any form; violate clause 1 and the license ends.
 
 A third-party community plugin; not affiliated with DeepSeek.

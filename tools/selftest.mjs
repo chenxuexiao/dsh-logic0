@@ -294,6 +294,41 @@ const mlog3 = fs.readFileSync(path.join(dir3, 'migration.log'), 'utf8').split('\
 ok(mlog3.some((r) => r.kind === 'archive' && r.moved === 6 && r.truncatedCount === 6), 'migration.log 的 archive 记录带 moved 与累计 truncatedCount')
 const prom3 = fs.readFileSync(path.join(dir3, 'metrics.prom'), 'utf8')
 ok(prom3.includes('dsh_logic0_truncated_count 6') && prom3.includes('dsh_logic0_ledger_seq 1'), 'prom 里有 truncated_count / ledger_seq')
+ok(st3.ledger && st3.ledger.truncateEvents === 1, 'truncateEvents = 截断次数 1（与行数 6 分开）')
+ok(prom3.includes('dsh_logic0_truncate_events 1'), 'prom 里有 truncate_events')
+
+// ── 13. seq 跨重启单调（v1.8.2）：同一 DSH_HOME 再挂一次，下一条 seq 必须接着走 ──
+const mod4 = await import(pathToFileURL(LIB).href + '?restart=1')
+let tool4 = null
+mod4.apply({
+  logger: { warn() {} },
+  tools: { register(t) { tool4 = t; return () => {} } },
+  get: () => undefined,
+  inject: () => ({ then() {} }),
+}, {})
+await tool4.execute({ claim: '重启后的断言', verdict: '0' })
+const after4 = fs.readFileSync(path.join(dir3, 'ledger.jsonl'), 'utf8').split('\n').filter((l) => l.trim() !== '')
+const last4 = JSON.parse(after4[after4.length - 1])
+ok(last4.seq === 2, '重启后 seq 接着上次（= 2，实际 ' + last4.seq + '）—— 不从 1 重来')
+const st4 = JSON.parse(fs.readFileSync(path.join(dir3, 'state.json'), 'utf8'))
+ok(st4.ledger && st4.ledger.seq === 2, 'state.ledger.seq 跟着变成 2（实际 ' + (st4.ledger && st4.ledger.seq) + '）')
+
+// ── 14. state 里的 seq 落后于磁盘时以磁盘为准（v1.8.2，防重号）──
+const st4bad = JSON.parse(fs.readFileSync(path.join(dir3, 'state.json'), 'utf8'))
+st4bad.ledger.seq = 0
+fs.writeFileSync(path.join(dir3, 'state.json'), JSON.stringify(st4bad), 'utf8')
+const mod5 = await import(pathToFileURL(LIB).href + '?restart=2')
+let tool5 = null
+mod5.apply({
+  logger: { warn() {} },
+  tools: { register(t) { tool5 = t; return () => {} } },
+  get: () => undefined,
+  inject: () => ({ then() {} }),
+}, {})
+await tool5.execute({ claim: 'seq 被手改后的断言', verdict: '0' })
+const after5 = fs.readFileSync(path.join(dir3, 'ledger.jsonl'), 'utf8').split('\n').filter((l) => l.trim() !== '')
+const last5 = JSON.parse(after5[after5.length - 1])
+ok(last5.seq === 3, 'state.seq 被改成 0 时，磁盘最大 seq 兜底 → 新记录 seq=3（实际 ' + last5.seq + '）')
 process.env.DSH_HOME = TMP_HOME
 
 try { fs.rmSync(TMP_HOME, { recursive: true, force: true }) } catch (error) { /* 忽略 */ }

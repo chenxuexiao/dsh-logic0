@@ -1,5 +1,14 @@
 # 变更记录
 
+## 1.8.2
+
+评审对 1.8.1 提的四条（两条真隐患 + 两条语义没写清）：
+
+- **seq 跨重启单调**：载入 state 后取「`state.ledger.seq` 与磁盘上流水/归档里出现过的最大 `seq`」的较大者 —— state 里的 seq 落后（老版本升级 / 被手改过）也不会拿旧号重写；归档里的旧记录保留原始 `seq`。
+- **`truncateEvents` 与 `truncatedCount` 分开**：`truncateEvents` = 截断**事件次数**；`truncatedCount` = 累计被截掉的**行数**；`archivedCount` = 归档**当前**行数（≤ 5000，被 5000 上限裁过时会小于 `truncatedCount`）。三个数都进 `state.ledger`、`/state`、`/metrics`、`metrics.json`、`metrics.prom`（`dsh_logic0_truncate_events` / `truncated_count` / `archived_count`）。
+- **Prometheus 低基数**：prom 里只用聚合维度（现在一个 label 都没用）；**不许**把 `claim_id` / `source` / claim 文本做成 label —— 逐条明细看 `/state` 的 `openZeros` 或直接读 ledger 文件。
+- **数据文件权限**：`state.json` / `ledger.jsonl` / `ledger-archive.jsonl` / `migration.log` / `metrics.json` / `metrics.prom` 一律以 `0600` 创建（POSIX 生效；Windows 继承目录 ACL）。
+
 ## 1.8.1
 
 把「归档 / 截断」的账做全（1.8.0 只做了每截断一次记一条日志，缺累计计数与流水序号）：

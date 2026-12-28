@@ -87,7 +87,21 @@ Both the tool result and `GET /dsh-logic0/state` carry `claimsTotal`, `unresolve
 | `migration.log` | counts of each migration / archive pass (lines read, claims replayed, claims superseded) |
 | `metrics.json` / `metrics.prom` | local metrics export |
 
-`state.ledger` keeps the running count: `seq` (records written so far — every ledger record carries its own `seq`, so a missing line is visible), `truncatedCount` (cumulative lines moved into the archive), `archivedCount` (lines currently in the archive), `lastTruncateAt`. The same three numbers appear at the top of `/state` (`ledgerSeq` / `truncatedCount` / `archivedCount`) and in the metrics (`dsh_logic0_ledger_seq` / `dsh_logic0_truncated_count` / `dsh_logic0_archived_count`).
+`state.ledger` keeps the running counts — four different numbers, do not confuse them:
+
+| Field | Meaning |
+|---|---|
+| `seq` | records written so far; every ledger record carries its own `seq`, **monotonic across restarts** (on load the larger of `state.ledger.seq` and the highest `seq` found on disk wins — an old number is never reused). Exposed as `ledgerSeq` at the top of `/state` |
+| `truncateEvents` | how many times the 400-line cap actually truncated the ledger |
+| `truncatedCount` | **cumulative lines** moved into the archive (lines, not events). When migrating an old ledger this is only a **lower bound** |
+| `archivedCount` | lines **currently** in the archive (≤ 5000; smaller than `truncatedCount` once the 5000 cap has trimmed it) |
+| `lastTruncateAt` | timestamp of the latest truncation |
+
+All four appear at the top of `/state` (`ledgerSeq` / `truncateEvents` / `truncatedCount` / `archivedCount`), in `/metrics`, in `metrics.json` and in `metrics.prom` (`dsh_logic0_ledger_seq` / `truncate_events` / `truncated_count` / `archived_count`).
+
+**Prometheus stays low-cardinality**: `metrics.prom` currently uses no labels at all; `dsh_logic0_ladder_outcome_*` is a fixed enum and safe. **Never turn `claim_id`, `source` or claim text into a label** — that would blow up cardinality. Per-claim detail lives in `/state`'s `openZeros` or in the ledger / archive files.
+
+**File permissions**: `state.json` / `ledger.jsonl` / `ledger-archive.jsonl` / `migration.log` / `metrics.json` / `metrics.prom` are created `0600` (takes effect on POSIX; on Windows the directory ACL applies). Other local users on the same machine cannot read them.
 
 The net value is **current state**: one record per claim, so flipping, downgrading, re-placing or re-submitting a claim reverses its old digit and the net is recomputed from the current digit of each claim — nothing is double-counted. Delete that directory to reset the ledger. The package ships no data and never writes into `node_modules`; files appear on first use.
 

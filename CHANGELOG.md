@@ -1,5 +1,13 @@
 # 变更记录
 
+## 1.8.3
+
+清掉 1.8.2 评审留的两条边角（都是「别让丢弃无声」）：
+
+- **归档层也有上限 —— 裁掉的行现在计数**：`ledger-archive.jsonl` 超过 5000 行被裁时，`state.ledger.archiveDroppedCount` 累加被裁行数，`migration.log` 记一条 `{ kind: "archive-trim", dropped, archiveDroppedCount, archiveMax }`；`/state`、`/metrics`、`metrics.json`、`metrics.prom`（`dsh_logic0_archive_dropped_count`）都能看到。**被裁掉的早期归档找不回来了** —— 现在至少知道丢了多少。
+- **迁移上来的历史只能当下界，这点写明**：加 `state.ledger.countedSince`（ISO 时间）——计数器（`truncateEvents` / `truncatedCount` / `archiveDroppedCount`）**从这一刻起**才是准的；老账本迁移上来时只知道归档里现有多少行，更早被截掉多少已无从知道。所以「0」要读成「自 `countedSince` 起没截断过」，不是「历史上从没截断过」。
+- 发布脚本 `_build/publish.mjs` 的 post-publish 核对改成**不走 `npm view`**（packument 有 CDN 缓存会骗人）：直接查 `GET /<包>/<版本>` 与 `/-/package/<包>/dist-tags`，最多等 90 秒。
+
 ## 1.8.2
 
 评审对 1.8.1 提的四条（两条真隐患 + 两条语义没写清）：

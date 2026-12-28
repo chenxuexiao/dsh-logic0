@@ -87,17 +87,19 @@ Both the tool result and `GET /dsh-logic0/state` carry `claimsTotal`, `unresolve
 | `migration.log` | counts of each migration / archive pass (lines read, claims replayed, claims superseded) |
 | `metrics.json` / `metrics.prom` | local metrics export |
 
-`state.ledger` keeps the running counts — four different numbers, do not confuse them:
+`state.ledger` keeps the running counts — these are different numbers, do not confuse them:
 
 | Field | Meaning |
 |---|---|
 | `seq` | records written so far; every ledger record carries its own `seq`, **monotonic across restarts** (on load the larger of `state.ledger.seq` and the highest `seq` found on disk wins — an old number is never reused). Exposed as `ledgerSeq` at the top of `/state` |
 | `truncateEvents` | how many times the 400-line cap actually truncated the ledger |
-| `truncatedCount` | **cumulative lines** moved into the archive (lines, not events). When migrating an old ledger this is only a **lower bound** |
-| `archivedCount` | lines **currently** in the archive (≤ 5000; smaller than `truncatedCount` once the 5000 cap has trimmed it) |
+| `truncatedCount` | **cumulative lines** moved into the archive (lines, not events) |
+| `archivedCount` | lines **currently** in the archive (≤ 5000) |
+| `archiveDroppedCount` | cumulative lines **dropped by the 5000-line archive cap** — that earlier history is **gone**, but at least the loss is counted |
+| `countedSince` | the moment from which these counters are exact. When migrating an old ledger, what got truncated before is unknowable — so read `0` as "nothing truncated since `countedSince`", not "never truncated in history" |
 | `lastTruncateAt` | timestamp of the latest truncation |
 
-All four appear at the top of `/state` (`ledgerSeq` / `truncateEvents` / `truncatedCount` / `archivedCount`), in `/metrics`, in `metrics.json` and in `metrics.prom` (`dsh_logic0_ledger_seq` / `truncate_events` / `truncated_count` / `archived_count`).
+All of them appear at the top of `/state` (`ledgerSeq` / `truncateEvents` / `truncatedCount` / `archivedCount` / `archiveDroppedCount` / `countedSince`), in `/metrics`, in `metrics.json` and in `metrics.prom` (`dsh_logic0_ledger_seq` / `truncate_events` / `truncated_count` / `archived_count` / `archive_dropped_count`).
 
 **Prometheus stays low-cardinality**: `metrics.prom` currently uses no labels at all; `dsh_logic0_ladder_outcome_*` is a fixed enum and safe. **Never turn `claim_id`, `source` or claim text into a label** — that would blow up cardinality. Per-claim detail lives in `/state`'s `openZeros` or in the ledger / archive files.
 

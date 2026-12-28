@@ -89,17 +89,19 @@ dsh plugin --profile web add dsh-logic0
 | `migration.log` | 迁移与归档的计数日志（读了多少行 / 重放多少条 / 覆盖多少条） |
 | `metrics.json` / `metrics.prom` | 本机 metrics 导出 |
 
-`state.ledger` 记流水账（四个数语义不同，别混）：
+`state.ledger` 记流水账（这些数语义不同，别混）：
 
 | 字段 | 语义 |
 |---|---|
 | `seq` | 已写流水条数；每条 ledger 记录自带 `seq`，**跨重启单调**（载入时取 `state.ledger.seq` 与磁盘上出现过的最大 `seq` 的较大者，绝不拿旧号重写）。`/state` 顶层叫 `ledgerSeq` |
 | `truncateEvents` | 400 行上限**触发截断的次数** |
-| `truncatedCount` | **累计被截掉的行数**（不是次数）。从老账本迁移上来时只知道归档里有多少行，此时它只是**下界** |
-| `archivedCount` | 归档文件**当前**行数（≤ 5000；被 5000 上限裁过就会小于 `truncatedCount`） |
+| `truncatedCount` | **累计被截掉的行数**（不是次数） |
+| `archivedCount` | 归档文件**当前**行数（≤ 5000） |
+| `archiveDroppedCount` | 被 5000 行**归档上限裁掉**的累计行数 —— 这些早期归档**找不回来了**，但丢了多少有记 |
+| `countedSince` | **从这一刻起上面这些计数才算准**。从老账本迁移上来时，更早被截掉多少已无从知道 —— 所以「0」要读成「自 `countedSince` 起没截断过」，不是「历史上从没截断过」 |
 | `lastTruncateAt` | 最近一次截断的时间 |
 
-四个数在 `/state` 顶层（`ledgerSeq` / `truncateEvents` / `truncatedCount` / `archivedCount`）、`/metrics`、`metrics.json`、`metrics.prom`（`dsh_logic0_ledger_seq` / `truncate_events` / `truncated_count` / `archived_count`）里都能看到。
+这些数在 `/state` 顶层（`ledgerSeq` / `truncateEvents` / `truncatedCount` / `archivedCount` / `archiveDroppedCount` / `countedSince`）、`/metrics`、`metrics.json`、`metrics.prom`（`dsh_logic0_ledger_seq` / `truncate_events` / `truncated_count` / `archived_count` / `archive_dropped_count`）里都能看到。
 
 **metrics 只用聚合维度**：`metrics.prom` 里现在一个 label 都没有；`dsh_logic0_ladder_outcome_*` 是固定枚举，安全。**别把 `claim_id`、`source` 或 claim 文本做成 label** —— 那会让 Prometheus 基数爆炸。逐条明细看 `/state` 的 `openZeros`，或者直接读 ledger / archive 文件。
 

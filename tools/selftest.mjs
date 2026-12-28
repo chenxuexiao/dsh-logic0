@@ -329,11 +329,42 @@ await tool5.execute({ claim: 'seq 被手改后的断言', verdict: '0' })
 const after5 = fs.readFileSync(path.join(dir3, 'ledger.jsonl'), 'utf8').split('\n').filter((l) => l.trim() !== '')
 const last5 = JSON.parse(after5[after5.length - 1])
 ok(last5.seq === 3, 'state.seq 被改成 0 时，磁盘最大 seq 兜底 → 新记录 seq=3（实际 ' + last5.seq + '）')
+
+// ── 15. 归档层的二次丢弃也要计数（v1.8.3）：归档 5003 行 + 触发一次截断 → 裁掉 4 行要留痕 ──
+const HOME4 = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-logic0-archdrop-'))
+const dir4 = path.join(HOME4, 'logic0')
+fs.mkdirSync(dir4, { recursive: true })
+const archSeed = []
+for (let i = 0; i < 5003; i++) archSeed.push(JSON.stringify({ ts: '2026-01-01T00:00:00.000Z', claim: '归档历史 #' + i, verdict: '0', digit: 0, evidence: '', source: '', place: 0, weight: 1, seq: i + 1 }))
+fs.writeFileSync(path.join(dir4, 'ledger-archive.jsonl'), archSeed.join('\n') + '\n', 'utf8')
+const ledSeed = []
+for (let i = 0; i < 400; i++) ledSeed.push(JSON.stringify({ ts: '2026-01-02T00:00:00.000Z', claim: '活跃历史 #' + i, verdict: '0', digit: 0, evidence: '', source: '', place: 0, weight: 1, seq: 6000 + i }))
+fs.writeFileSync(path.join(dir4, 'ledger.jsonl'), ledSeed.join('\n') + '\n', 'utf8')
+process.env.DSH_HOME = HOME4
+const mod6 = await import(pathToFileURL(LIB).href + '?archdrop=1')
+let tool6 = null
+mod6.apply({
+  logger: { warn() {} },
+  tools: { register(t) { tool6 = t; return () => {} } },
+  get: () => undefined,
+  inject: () => ({ then() {} }),
+}, {})
+await tool6.execute({ claim: '触发归档裁剪的断言', verdict: '0' })
+const arch4 = fs.readFileSync(path.join(dir4, 'ledger-archive.jsonl'), 'utf8').split('\n').filter((l) => l.trim() !== '')
+const st6 = JSON.parse(fs.readFileSync(path.join(dir4, 'state.json'), 'utf8'))
+ok(arch4.length === 5000, '归档被裁回 5000 行上限（实际 ' + arch4.length + '）')
+ok(st6.ledger && st6.ledger.archiveDroppedCount === 4, 'archiveDroppedCount 记了被裁掉的 4 行（实际 ' + (st6.ledger && st6.ledger.archiveDroppedCount) + '）')
+const mlog6 = fs.readFileSync(path.join(dir4, 'migration.log'), 'utf8').split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l))
+ok(mlog6.some((r) => r.kind === 'archive-trim' && r.dropped === 4 && r.archiveDroppedCount === 4), 'migration.log 有 kind=archive-trim 记录（dropped 4）')
+ok(typeof st6.ledger.countedSince === 'string' && st6.ledger.countedSince.length > 10, 'countedSince 标了「自此刻起计数算准」（' + st6.ledger.countedSince + '）')
+const prom6 = fs.readFileSync(path.join(dir4, 'metrics.prom'), 'utf8')
+ok(prom6.includes('dsh_logic0_archive_dropped_count 4'), 'prom 有 archive_dropped_count 4')
 process.env.DSH_HOME = TMP_HOME
 
 try { fs.rmSync(TMP_HOME, { recursive: true, force: true }) } catch (error) { /* 忽略 */ }
 try { fs.rmSync(HOME2, { recursive: true, force: true }) } catch (error) { /* 忽略 */ }
 try { fs.rmSync(HOME3, { recursive: true, force: true }) } catch (error) { /* 忽略 */ }
+try { fs.rmSync(HOME4, { recursive: true, force: true }) } catch (error) { /* 忽略 */ }
 
 console.log('通过 ' + pass + ' 项' + (fails.length === 0 ? '，全部通过' : '，失败 ' + fails.length + ' 项：'))
 for (const f of fails) console.log('  ✗ ' + f)

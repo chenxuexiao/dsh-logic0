@@ -87,6 +87,8 @@ Both the tool result and `GET /dsh-logic0/state` carry `claimsTotal`, `unresolve
 | `migration.log` | counts of each migration / archive pass (lines read, claims replayed, claims superseded) |
 | `metrics.json` / `metrics.prom` | local metrics export |
 
+`state.ledger` keeps the running count: `seq` (records written so far — every ledger record carries its own `seq`, so a missing line is visible), `truncatedCount` (cumulative lines moved into the archive), `archivedCount` (lines currently in the archive), `lastTruncateAt`. The same three numbers appear at the top of `/state` (`ledgerSeq` / `truncatedCount` / `archivedCount`) and in the metrics (`dsh_logic0_ledger_seq` / `dsh_logic0_truncated_count` / `dsh_logic0_archived_count`).
+
 The net value is **current state**: one record per claim, so flipping, downgrading, re-placing or re-submitting a claim reverses its old digit and the net is recomputed from the current digit of each claim — nothing is double-counted. Delete that directory to reset the ledger. The package ships no data and never writes into `node_modules`; files appear on first use.
 
 ## Turning it off / configuration

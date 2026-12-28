@@ -1,5 +1,15 @@
 # 变更记录
 
+## 1.8.1
+
+把「归档 / 截断」的账做全（1.8.0 只做了每截断一次记一条日志，缺累计计数与流水序号）：
+
+- **流水序号 `ledgerSeq`**：每条 `ledger.jsonl` 记录自带 `seq`（自增），`state.ledger.seq` 是已写条数 —— 能从流水里看出缺没缺行。
+- **累计截断计数 `truncatedCount`**：`state.ledger` 记 `{ seq, truncatedCount, archivedCount, lastTruncateAt }`；每次 400 行截断就累加 `truncatedCount`、刷新 `archivedCount`，并立刻落盘（1.8.0 的快照只在迁移那一刻写，截断发生在迁移后就看不到）。
+- `GET /dsh-logic0/state` 顶层多 `ledgerSeq` / `truncatedCount` / `archivedCount`（外加 `ledgerStats`）；`/metrics`、`metrics.json`、`metrics.prom` 也带（`dsh_logic0_ledger_seq`、`dsh_logic0_truncated_count`、`dsh_logic0_archived_count`）。
+- `migration.log` 的 `kind: "archive"` 记录加了 `truncatedCount`（累计），以前只有这一次的 `moved`。
+- 迁移时 `state.ledger` 从流水里带出来（`seq` 取最大值、`archivedCount` 取归档行数）。
+
 ## 1.8.0
 
 可观测性补强（不改判定的硬闸，只让读数说清自己）：

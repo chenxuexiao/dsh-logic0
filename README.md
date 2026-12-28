@@ -89,6 +89,8 @@ dsh plugin --profile web add dsh-logic0
 | `migration.log` | 迁移与归档的计数日志（读了多少行 / 重放多少条 / 覆盖多少条） |
 | `metrics.json` / `metrics.prom` | 本机 metrics 导出 |
 
+`state.ledger` 记流水账：`seq`（已写条数，每条 ledger 记录自带 `seq`，能看出缺没缺行）、`truncatedCount`（**累计**被截进归档的行数）、`archivedCount`（归档当前行数）、`lastTruncateAt`。同样三个数在 `/state` 顶层（`ledgerSeq` / `truncatedCount` / `archivedCount`）和 metrics（`dsh_logic0_ledger_seq` / `dsh_logic0_truncated_count` / `dsh_logic0_archived_count`）里都能看到。
+
 净值是**当前态**：一条断言一条记录，翻面 / 降级 / 换位 / 重试都会冲销旧数位，`net` 由「每条断言的当前数位」重算 —— 不会重复累加。删掉这个目录就是清空账本。包里不带数据，也不写 `node_modules`，第一次调用才生成。
 
 ## 关掉 / 配置

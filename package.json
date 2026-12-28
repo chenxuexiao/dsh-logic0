@@ -1,6 +1,6 @@
 {
   "name": "dsh-logic0",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "DeepSeek Harness plugin: 推理逻辑 0 —— 六元对称三进制（平衡三进制）定标。每条事实性断言定成 1 / -1 / 0 / ? / ! / ~ 之一：1 与 -1 没有可核对的来源会被拒，0 必须走完五步阶梯（深度思考 → 本机核实 → 联网检索 → 学习类工具 → 交回 0）才能说出口；净值 net = Σ 每条断言当前数位 × 3^place，按 tryte（6 个数位，位权 3^k）显示。",
   "license": "MIT",
   "licenseNote": "MIT 正文 + No-Claude 附加条款：见 LICENSE 的 PART B —— 不得把本软件及它写进系统提示的文本用于 Anthropic 的 Claude 系列（Claude / Claude Code / Claude API / Claude.ai 及衍生产品）。",

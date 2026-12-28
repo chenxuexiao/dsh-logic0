@@ -225,7 +225,9 @@ ok(seen.routes.length === routesBefore + 1, '新 apply 又挂了一条只读路�
 const stateRes = await callRoute(liveRoute, '/dsh-logic0/state', '127.0.0.1')
 const stateJson = JSON.parse(stateRes.body)
 ok(stateRes.status === 200 && stateJson.coverage && stateJson.claimsTotal === metricsJson.claimsTotal, '/state 200 且带 coverage / claimsTotal（' + stateJson.claimsTotal + ' vs ' + metricsJson.claimsTotal + '）')
-ok(stateJson.version === '1.8.0' && stateJson.ladderOutcomes.includes('not_configured'), '/state 带版本与 ladderOutcomes')
+const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version
+ok(stateJson.version === pkgVersion && stateJson.ladderOutcomes.includes('not_configured'), '/state 带版本（' + stateJson.version + '）与 ladderOutcomes')
+ok(typeof stateJson.ledgerSeq === 'number' && typeof stateJson.truncatedCount === 'number' && typeof stateJson.archivedCount === 'number', '/state 带 ledgerSeq / truncatedCount / archivedCount')
 const metricsRes = await callRoute(liveRoute, '/dsh-logic0/metrics', '127.0.0.1')
 ok(metricsRes.status === 200 && JSON.parse(metricsRes.body).unresolvedCount === metricsJson.unresolvedCount, '/metrics 200 且数对得上')
 const remoteRes = await callRoute(liveRoute, '/dsh-logic0/state', '10.0.0.5')
@@ -264,8 +266,39 @@ ok(migState.migration && migState.migration.ladderEvents === 1, '迁移计数日
 ok(migState.ladder && migState.ladder.outcomes.not_configured === 1, '阶梯计数随迁移一起恢复')
 process.env.DSH_HOME = TMP_HOME
 
+// ── 12. 400 行截断前归档 + 累计计数（v1.8.1）────────────────────────────────
+const HOME3 = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-logic0-trunc-'))
+const dir3 = path.join(HOME3, 'logic0')
+fs.mkdirSync(dir3, { recursive: true })
+const seed3 = []
+for (let i = 0; i < 405; i++) seed3.push(JSON.stringify({ ts: '2026-01-01T00:00:00.000Z', claim: '历史 #' + i, verdict: '0', digit: 0, evidence: '', source: '', place: 0, weight: 1 }))
+fs.writeFileSync(path.join(dir3, 'ledger.jsonl'), seed3.join('\n') + '\n', 'utf8')
+process.env.DSH_HOME = HOME3
+const mod3 = await import(pathToFileURL(LIB).href + '?trunc=1')
+let tool3 = null
+mod3.apply({
+  logger: { warn() {} },
+  tools: { register(t) { tool3 = t; return () => {} } },
+  get: () => undefined,
+  inject: () => ({ then() {} }),
+}, {})
+await tool3.execute({ claim: '触发截断的断言', verdict: '1', evidence: '实测：node tools/selftest.mjs', place: 0 })
+const after3 = fs.readFileSync(path.join(dir3, 'ledger.jsonl'), 'utf8').split('\n').filter((l) => l.trim() !== '')
+const arch3 = fs.readFileSync(path.join(dir3, 'ledger-archive.jsonl'), 'utf8').split('\n').filter((l) => l.trim() !== '')
+ok(after3.length === 400, 'ledger 截到 400 行（实际 ' + after3.length + '）')
+ok(arch3.length === 6, '被截掉的 6 行进归档（实际 ' + arch3.length + '）')
+const st3 = JSON.parse(fs.readFileSync(path.join(dir3, 'state.json'), 'utf8'))
+ok(st3.ledger && st3.ledger.truncatedCount === 6 && st3.ledger.archivedCount === 6 && st3.ledger.seq === 1, 'state.ledger 记了 ledgerSeq / truncatedCount / archivedCount（' + JSON.stringify(st3.ledger) + '）')
+ok(JSON.parse(after3[after3.length - 1]).seq === 1, '新写入的 ledger 记录带 seq=1')
+const mlog3 = fs.readFileSync(path.join(dir3, 'migration.log'), 'utf8').split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l))
+ok(mlog3.some((r) => r.kind === 'archive' && r.moved === 6 && r.truncatedCount === 6), 'migration.log 的 archive 记录带 moved 与累计 truncatedCount')
+const prom3 = fs.readFileSync(path.join(dir3, 'metrics.prom'), 'utf8')
+ok(prom3.includes('dsh_logic0_truncated_count 6') && prom3.includes('dsh_logic0_ledger_seq 1'), 'prom 里有 truncated_count / ledger_seq')
+process.env.DSH_HOME = TMP_HOME
+
 try { fs.rmSync(TMP_HOME, { recursive: true, force: true }) } catch (error) { /* 忽略 */ }
 try { fs.rmSync(HOME2, { recursive: true, force: true }) } catch (error) { /* 忽略 */ }
+try { fs.rmSync(HOME3, { recursive: true, force: true }) } catch (error) { /* 忽略 */ }
 
 console.log('通过 ' + pass + ' 项' + (fails.length === 0 ? '，全部通过' : '，失败 ' + fails.length + ' 项：'))
 for (const f of fails) console.log('  ✗ ' + f)

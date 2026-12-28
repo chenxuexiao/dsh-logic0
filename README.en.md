@@ -10,7 +10,8 @@ Every factual claim is judged for certainty before it is used: confirmed-true cl
 |---|---|
 | system prompt section `logic0/tri-state` | every turn, writes the labelling rules, the ladder for `0`, and how many zeros are still open into the prompt |
 | tool `logic0` | labels one claim with one of six values and books it; `1` and `-1` are refused without checkable evidence |
-| `GET /dsh-logic0/state` | read-only self-check: counts, open zeros, net value, ladder |
+| `GET /dsh-logic0/state` | read-only self-check: counts, coverage, open zeros, net value, ladder tally (loopback only) |
+| `GET /dsh-logic0/metrics` | local metrics (same numbers, also written to `metrics.json` / `metrics.prom`) (loopback only) |
 
 ## Install
 
@@ -65,10 +66,26 @@ Decide (label) → diverge with web search (tag what you find) → re-decide (re
 | `evidence` | source or counter-proof; required for `1` and `-1` |
 | `source` | optional: kind of source (command / file / web / plugin / measurement / inference) |
 | `place` | optional: digit 0..5, default 0; more important claims go higher |
+| `step` | optional: which rung of the ladder for `0` (1..5), given together with `outcome` to log a ladder event on an open claim |
+| `outcome` | optional: `done` / `partial` / `skipped` / `not_configured` / `blocked`. **`not_configured` means the host has no such capability; `skipped` means it has it and was passed over** (a reason is required for `skipped`) — the two are counted separately |
+
+## Reading it (coverage / ladder / metrics)
+
+Both the tool result and `GET /dsh-logic0/state` carry `claimsTotal`, `unresolvedCount` (all open claims, not capped by the display limit) and `coverage` (settled ÷ total). So `net = 0` can no longer be misread — it may mean "nothing has been judged" or "everything went to 0".
+
+`GET /dsh-logic0/metrics` serves the same numbers, and the data directory also gets `metrics.json` and `metrics.prom` (`dsh_logic0_claims_total`, `dsh_logic0_unresolved_count`, `dsh_logic0_coverage_ratio`, `dsh_logic0_net_value`, `dsh_logic0_ladder_outcome_*`).
 
 ## Ledger
 
-`${DSH_HOME:-~/.dsh}/logic0/`: `state.json` (counts, open zeros, net value) and `ledger.jsonl` (append-only audit trail of every label, last 400 lines kept).
+`${DSH_HOME:-~/.dsh}/logic0/`:
+
+| File | Holds |
+|---|---|
+| `state.json` | current state: per-claim digit, counts, open zeros, net value, ladder tally, migration record |
+| `ledger.jsonl` | append-only audit trail of labels and ladder events (last 400 lines) |
+| `ledger-archive.jsonl` | old lines pushed out of the 400-line window (cap 5000) — replayed **archive first, active last** |
+| `migration.log` | counts of each migration / archive pass (lines read, claims replayed, claims superseded) |
+| `metrics.json` / `metrics.prom` | local metrics export |
 
 The net value is **current state**: one record per claim, so flipping, downgrading, re-placing or re-submitting a claim reverses its old digit and the net is recomputed from the current digit of each claim — nothing is double-counted. Delete that directory to reset the ledger. The package ships no data and never writes into `node_modules`; files appear on first use.
 

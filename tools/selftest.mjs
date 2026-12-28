@@ -173,7 +173,99 @@ let offCrashed = null
 try { apply(makeCtx(), { enabled: false }) } catch (error) { offCrashed = error }
 ok(offCrashed === null, 'enabled:false 时不抛错')
 
+// ── 8. coverage / claimsTotal / unresolvedCount（v1.8.0）────────────────────
+r = await run({})
+ok(r.claimsTotal >= 300, 'claimsTotal 有值（实际 ' + r.claimsTotal + '）')
+ok(Number.isInteger(r.unresolvedCount) && r.unresolvedCount >= 2, 'unresolvedCount 是整数（实际 ' + r.unresolvedCount + '）')
+ok(typeof r.coverage === 'string' && r.coverage.includes('%'), 'coverage 是百分比字符串（实际 ' + r.coverage + '）')
+ok(r.claimsTotal - r.unresolvedCount <= r.claimsTotal, '已定 + 未决 ≤ 总数（口径自洽）')
+
+// ── 9. 阶梯事件：{claim_id, step, outcome, ts}，not_configured ≠ skipped ─────
+r = await run({ claim: '水往低处流', step: 4, outcome: 'not_configured' })
+ok(r.ok === true && r.note.includes('not_configured'), '阶梯事件：step 4 → not_configured 记上了')
+const ledgerLines = fs.readFileSync(path.join(dataDir, 'ledger.jsonl'), 'utf8').split('\n').filter((l) => l.trim() !== '')
+const ladderRec = ledgerLines.map((l) => { try { return JSON.parse(l) } catch (e) { return null } }).filter((x) => x && x.kind === 'ladder').pop()
+ok(!!ladderRec && typeof ladderRec.claim_id === 'string' && ladderRec.step === 4 && ladderRec.outcome === 'not_configured' && typeof ladderRec.ts === 'string', 'ledger 里的阶梯事件含 claim_id / step / outcome / ts')
+await throws(() => run({ claim: '水往低处流', step: 3, outcome: 'skipped' }), '③ 写 skipped 没理由 → 被拒（该写 not_configured）')
+r = await run({ claim: '水往低处流', step: 3, outcome: 'skipped', evidence: '本轮没查：证据已有，跳过' })
+ok(r.ok === true, '③ 写 skipped 带理由 → 放行')
+ok((await run({ claim: '水往低处流', step: 1, outcome: 'done' })).ok === true, '阶梯 done 也记')
+await throws(() => run({ claim: '水往低处流', step: 2 }), 'step 不给 outcome → 被拒')
+await throws(() => run({ claim: '天是蓝的', step: 3, outcome: 'done' }), '已定 ±1 的断言不能记阶梯，被拒')
+await throws(() => run({ claim: '不存在的断言', step: 1, outcome: 'done' }), '未定标的断言不能记阶梯，被拒')
+const beforeNet = (await run({})).netValue
+r = await run({ claim: '水往低处流', step: 5, outcome: 'blocked' })
+ok(r.netValue === beforeNet, '阶梯事件不改净值')
+
+// ── 10. 本机 metrics 导出 + /state /metrics 路由（loopback only）────────────
+ok(fs.existsSync(path.join(dataDir, 'metrics.json')), 'metrics.json 落在数据目录')
+ok(fs.existsSync(path.join(dataDir, 'metrics.prom')), 'metrics.prom 落在数据目录')
+const prom = fs.readFileSync(path.join(dataDir, 'metrics.prom'), 'utf8')
+ok(prom.includes('dsh_logic0_claims_total') && prom.includes('dsh_logic0_ladder_outcome_not_configured'), 'prom 里有 claims_total 与 ladder_outcome_not_configured')
+const metricsJson = JSON.parse(fs.readFileSync(path.join(dataDir, 'metrics.json'), 'utf8'))
+ok(metricsJson.ladder && metricsJson.ladder.outcomes.not_configured >= 1 && metricsJson.ladder.outcomes.skipped >= 1, 'metrics.json 里 not_configured 与 skipped 分开计数')
+ok(metricsJson.claimsTotal === r.claimsTotal, 'metrics.json 的 claimsTotal 与工具返回一致')
+
+function callRoute(route, pathname, remote) {
+  return new Promise((resolve) => {
+    const req = { url: pathname, method: 'GET', socket: { remoteAddress: remote } }
+    const res = {
+      statusCode: 0,
+      setHeader() {},
+      end(body) { resolve({ status: this.statusCode, body: body }) },
+    }
+    route.handler(req, res)
+  })
+}
+// 路由的闭包里带的是「那一次 apply 的 state」—— 前面换过 ctx，所以要重新 apply 一次拿当前实例的路由
+const routesBefore = seen.routes.length
+apply(makeCtx(), {})
+const liveRoute = seen.routes[seen.routes.length - 1]
+ok(seen.routes.length === routesBefore + 1, '新 apply 又挂了一条只读路由')
+const stateRes = await callRoute(liveRoute, '/dsh-logic0/state', '127.0.0.1')
+const stateJson = JSON.parse(stateRes.body)
+ok(stateRes.status === 200 && stateJson.coverage && stateJson.claimsTotal === metricsJson.claimsTotal, '/state 200 且带 coverage / claimsTotal（' + stateJson.claimsTotal + ' vs ' + metricsJson.claimsTotal + '）')
+ok(stateJson.version === '1.8.0' && stateJson.ladderOutcomes.includes('not_configured'), '/state 带版本与 ladderOutcomes')
+const metricsRes = await callRoute(liveRoute, '/dsh-logic0/metrics', '127.0.0.1')
+ok(metricsRes.status === 200 && JSON.parse(metricsRes.body).unresolvedCount === metricsJson.unresolvedCount, '/metrics 200 且数对得上')
+const remoteRes = await callRoute(liveRoute, '/dsh-logic0/state', '10.0.0.5')
+ok(remoteRes.status === 403, '非本机 → 403（metrics 也走同一道 loopback 闸）')
+const remoteMetrics = await callRoute(liveRoute, '/dsh-logic0/metrics', '10.0.0.5')
+ok(remoteMetrics.status === 403, '/metrics 非本机 → 403')
+
+// ── 11. 迁移：归档在前、活跃在后（截断不污染当前态）─────────────────────────
+const HOME2 = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-logic0-migrate-'))
+const dir2 = path.join(HOME2, 'logic0')
+fs.mkdirSync(dir2, { recursive: true })
+fs.writeFileSync(path.join(dir2, 'ledger-archive.jsonl'), [
+  JSON.stringify({ ts: '2026-01-01T00:00:00.000Z', claim: '归档里的老断言', verdict: '1', digit: 1, evidence: '实测：x', place: 0, weight: 1 }),
+  JSON.stringify({ ts: '2026-01-01T00:00:01.000Z', kind: 'ladder', claim_id: 'c1', step: 3, outcome: 'not_configured', claim: '归档里的老断言' }),
+].join('\n') + '\n', 'utf8')
+fs.writeFileSync(path.join(dir2, 'ledger.jsonl'), [
+  JSON.stringify({ ts: '2026-01-02T00:00:00.000Z', claim: '归档里的老断言', verdict: '-1', digit: -1, evidence: '反证：y', place: 1, weight: 3 }),
+].join('\n') + '\n', 'utf8')
+process.env.DSH_HOME = HOME2
+const mod2 = await import(pathToFileURL(LIB).href + '?migrate=1')
+let tool2 = null
+const routes2 = []
+void routes2
+mod2.apply({
+  logger: { warn() {} },
+  tools: { register(t) { tool2 = t; return () => {} } },
+  get: () => undefined,
+  inject: () => ({ then() {} }),
+}, {})
+const mig = await tool2.execute({})
+ok(mig.netValue === -3, '归档在前 + 活跃在后：旧 +1 被新的 -1@place1 覆盖（净 −3，实际 ' + mig.netValue + '）')
+ok(mig.claimsTotal === 1, '同一条 claim 只算一条（归档里的阶梯事件不进当前态）')
+const migState = JSON.parse(fs.readFileSync(path.join(dir2, 'state.json'), 'utf8'))
+ok(migState.migration && migState.migration.archiveLines === 2 && migState.migration.ledgerLines === 1, '迁移计数日志：归档 2 行 / 活跃 1 行')
+ok(migState.migration && migState.migration.ladderEvents === 1, '迁移计数日志记了阶梯事件条数')
+ok(migState.ladder && migState.ladder.outcomes.not_configured === 1, '阶梯计数随迁移一起恢复')
+process.env.DSH_HOME = TMP_HOME
+
 try { fs.rmSync(TMP_HOME, { recursive: true, force: true }) } catch (error) { /* 忽略 */ }
+try { fs.rmSync(HOME2, { recursive: true, force: true }) } catch (error) { /* 忽略 */ }
 
 console.log('通过 ' + pass + ' 项' + (fails.length === 0 ? '，全部通过' : '，失败 ' + fails.length + ' 项：'))
 for (const f of fails) console.log('  ✗ ' + f)

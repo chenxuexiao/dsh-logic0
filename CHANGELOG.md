@@ -1,5 +1,14 @@
 # 变更记录
 
+## 1.8.0
+
+可观测性补强（不改判定的硬闸，只让读数说清自己）：
+
+- **`/state`（和工具返回）补 `claimsTotal` / `unresolvedCount` / `coverage`** —— `net = 0` 不再能被误读成「什么都没定过」：覆盖率 ＝ 已定（±1）÷ 全部断言；未决数是全量，**不受 openZeros 的 24 条展示上限影响**。
+- **阶梯事件**：工具加了可选 `step`（1..5）与 `outcome`（`done` / `partial` / `skipped` / `not_configured` / `blocked`）。给定标过的未决断言记一条 `{ kind: "ladder", claim_id, step, outcome, ts }` 进 `ledger.jsonl`；`claim_id` 是断言文本的 FNV-1a 稳定 id。**`not_configured` 与 `skipped` 分开计**：③ 联网检索 / ④ 学习类工具本机没配就写 `not_configured`；要写 `skipped` 必须给理由（evidence），不给会被拒。
+- **归档 + 迁移计数日志**：`ledger.jsonl` 超 400 行时，被挤出去的旧行先落 `ledger-archive.jsonl`（上限 5000 行）再截断；重放时「归档在前、活跃在后」，400 行窗口不会污染当前态。迁移写 `migration.log` 并记进 `state.migration`（归档行数 / 活跃行数 / 重放条数 / 覆盖条数 / 坏行数 / 阶梯事件数）。state 缺失或没有 `claims` 时都从账本重建。
+- **本机 metrics 导出**：状态文件旁落 `metrics.json` 与 `metrics.prom`（`dsh_logic0_claims_total`、`dsh_logic0_unresolved_count`、`dsh_logic0_coverage_ratio`、`dsh_logic0_net_value`、`dsh_logic0_ladder_outcome_*` …），另开一条 `GET /dsh-logic0/metrics`。`/state` 与 `/metrics` 都只答 loopback（非本机 403）—— 局域网读不到，本机的采集器 / 进程读文件就行。
+
 ## 1.7.0
 
 上架后按评审（94 项断言）修的问题：

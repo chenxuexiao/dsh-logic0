@@ -12,7 +12,8 @@ DeepSeek Harness（Cordis）插件：**推理逻辑 0** —— 先定标、再�
 |---|---|
 | 系统提示段 `logic0/tri-state` | 每个回合把定标规则、`0` 的阶梯、「还有几条 0 没打掉」写进提示 |
 | 工具 `logic0` | 把一条断言定成六个元之一并记账；`1` 与 `-1` 没有可核对的来源会被拒 |
-| `GET /dsh-logic0/state` | 只读自检：当前计数、未打掉的 0、净值、阶梯 |
+| `GET /dsh-logic0/state` | 只读自检：计数、覆盖率、未打掉的 0、净值、阶梯统计（仅本机） |
+| `GET /dsh-logic0/metrics` | 本机 metrics（同样的数，另有 `metrics.json` / `metrics.prom` 落盘）（仅本机） |
 
 ## 安装
 
@@ -67,10 +68,26 @@ dsh plugin --profile web add dsh-logic0
 | `evidence` | 来源或反证；`1` 与 `-1` 必填 |
 | `source` | 可选：来源类型（命令 / 文件 / 联网 / 插件 / 实测 / 推论） |
 | `place` | 可选：数位 0..5，默认 0；越要紧的事放越高位 |
+| `step` | 可选：0 的阶梯第几步（1..5），与 `outcome` 一起给，给未决断言记一条阶梯事件 |
+| `outcome` | 可选：`done` / `partial` / `skipped` / `not_configured` / `blocked`。**`not_configured` 是「这步要的能力本机没配」，`skipped` 是「有能力但主动跳过」**（写 `skipped` 要给理由），两者分开计 |
+
+## 读数（coverage / 阶梯 / metrics）
+
+工具返回和 `GET /dsh-logic0/state` 都带：`claimsTotal`（断言总数）、`unresolvedCount`（还在数位 0 的全量条数，不受展示上限影响）、`coverage`（已定 ÷ 全部）。所以 `net = 0` 不会再被误读 —— 它可能是「一条都没定过」，也可能是「全进了 0」。
+
+`GET /dsh-logic0/metrics` 给同样的数；同时状态目录里会落 `metrics.json` 与 `metrics.prom`（`dsh_logic0_claims_total`、`dsh_logic0_unresolved_count`、`dsh_logic0_coverage_ratio`、`dsh_logic0_net_value`、`dsh_logic0_ladder_outcome_*`）。
 
 ## 账本
 
-`${DSH_HOME:-~/.dsh}/logic0/`：`state.json`（计数、未打掉的 0、净值）与 `ledger.jsonl`（逐条来源的审计流水，保留最近 400 行）。
+`${DSH_HOME:-~/.dsh}/logic0/`：
+
+| 文件 | 装什么 |
+|---|---|
+| `state.json` | 当前态：每条断言的数位、计数、未打掉的 0、净值、阶梯计数、迁移记录 |
+| `ledger.jsonl` | 定标与阶梯事件的审计流水（最近 400 行） |
+| `ledger-archive.jsonl` | 被 400 行窗口挤出去的旧行（上限 5000 行）—— 重放时「归档在前、活跃在后」 |
+| `migration.log` | 迁移与归档的计数日志（读了多少行 / 重放多少条 / 覆盖多少条） |
+| `metrics.json` / `metrics.prom` | 本机 metrics 导出 |
 
 净值是**当前态**：一条断言一条记录，翻面 / 降级 / 换位 / 重试都会冲销旧数位，`net` 由「每条断言的当前数位」重算 —— 不会重复累加。删掉这个目录就是清空账本。包里不带数据，也不写 `node_modules`，第一次调用才生成。
 

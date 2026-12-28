@@ -124,4 +124,9 @@ npm test
 
 ## 许可
 
-MIT，见 `LICENSE`。与 DeepSeek 官方无关，第三方社区插件。
+**MIT + No-Claude 附加条款**，全文见 `LICENSE`：
+
+- **PART A** ＝ MIT 原文（一字未改）：可自由使用、复制、修改、合并、发布、分发、再许可与销售。
+- **PART B** ＝ No-Claude 附加条款：**不得**把本软件（源码 / 构建产物 / 文档）以及本仓库的提示词、系统提示段文本，用于 Anthropic 的 Claude 系列（Claude、Claude Code、Claude API、Claude.ai 及其衍生产品）——无论训练、微调、评测、检索、推理、生成，还是当输入的一部分；也**不许**任何 Claude 形态对它做改动。第 1 条优先于 MIT 的 "without restriction"；违反则许可自动终止。除该条之外一切以 MIT 为准。
+
+与 DeepSeek 官方无关，第三方社区插件。

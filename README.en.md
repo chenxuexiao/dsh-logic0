@@ -80,4 +80,9 @@ It does not intercept or deny other tool calls. The only hard gate is "no checka
 
 ## License
 
-MIT — see `LICENSE`. A third-party community plugin; not affiliated with DeepSeek.
+**MIT + No-Claude Addendum** — full text in `LICENSE`:
+
+- **PART A** is the unmodified MIT text: use, copy, modify, merge, publish, distribute, sublicense and sell freely.
+- **PART B** adds: this software (source, build output, docs) and the prompt text it writes into the system prompt must **not** be used with Anthropic's Claude family (Claude, Claude Code, Claude API, Claude.ai and derivatives) — for training, fine-tuning, evaluation, retrieval, inference, generation, or as any part of an input; and no Claude of any form may modify it. Clause 1 overrides MIT's "without restriction", and a violation terminates the license. Everything else follows MIT.
+
+A third-party community plugin; not affiliated with DeepSeek.
